@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     parameters {
-        booleanParam(name: 'autoApprove', defaultValue: false, description: 'Automatically run apply after generating plann?')
+        booleanParam(name: 'autoApprove', defaultValue: false, description: 'Automatically apply without approval?')
         choice(name: 'action', choices: ['apply', 'destroy'], description: 'Select the action to perform')
     }
 
@@ -18,36 +18,36 @@ pipeline {
                 git branch: 'master', url: 'https://github.com/kawaldevops/terraformjenkins.git'
             }
         }
-        stage('Terraform init') {
+
+        stage('Terraform Init') {
             steps {
                 sh 'terraform init'
             }
         }
+
         stage('Plan') {
             steps {
-                sh 'terraform plan -out tfplan'
+                sh 'terraform plan -out=tfplan'
                 sh 'terraform show -no-color tfplan > tfplan.txt'
             }
         }
+
         stage('Apply / Destroy') {
             steps {
                 script {
                     if (params.action == 'apply') {
                         if (!params.autoApprove) {
                             def plan = readFile 'tfplan.txt'
-                            input message: "Do you want to apply the plan?",
-                            parameters: [text(name: 'Plan', description: 'Please review the plan', defaultValue: plan)]
+                            input message: "Approve the Terraform apply?",
+                            parameters: [text(name: 'Plan', description: 'Review the plan before applying', defaultValue: plan)]
                         }
-
-                        sh 'terraform ${action} -input=false tfplan'
-                    } else if (params.action == 'destroy') {
-                        sh 'terraform ${action} --auto-approve'
-                    } else {
-                        error "Invalid action selected. Please choose either 'apply' or 'destroy'."
+                        sh "terraform apply -auto-approve tfplan"
+                    } 
+                    else if (params.action == 'destroy') {
+                        sh "terraform destroy -auto-approve"
                     }
                 }
             }
         }
-
     }
 }
